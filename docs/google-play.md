@@ -7,7 +7,7 @@ How to sign, build and upload the Android app, and what to answer in Play Consol
 | | |
 |---|---|
 | Package | `com.dancruz.biblestorypals`, the same as the iOS bundle ID. It is permanent once the app exists in Play Console. |
-| Version | 1.0.0, versionCode 1 (`android/app/build.gradle`) |
+| Version | 1.0.1, versionCode 2 (`android/app/build.gradle`) |
 | Android versions | Runs on Android 7.0 (API 24) and up. Targets Android 16 (API 36), which Google Play has required for new apps since August 31, 2026. |
 | Screen | Landscape only |
 | Permissions | Internet only. Capacitor's web view declares it; the game makes no network requests. |
