@@ -8,7 +8,7 @@ These are suggested answers for Apple's App Privacy section and Google Play's Da
 
 | Check | Where | Result |
 |---|---|---|
-| Saved data | `js/store.js` | One `localStorage` key, `bsp:v1`, holding the language, sound settings, stars, the current map and owned products. It stays on the device. There is no "erase progress" button; deleting the app removes it. |
+| Saved data | `js/store.js` | One `localStorage` key, `bsp:v1`, holding the language, sound settings, stars, the current map and owned products. It stays on the device. The grown-ups area has a **Reset stars** button (`js/main.js`, two taps; it calls `store.reset()`), which clears only the stars. Deleting the app removes everything. The in-app privacy text says the same: "You can also clear the stars in the grown-ups area." |
 | Network requests | `js/`, `index.html`, `css/` | No remote URL in any of them. The only `fetch` is `audio/manifest.json` (`js/audio.js`), a file inside the app. `sw.js` (offline cache) runs only on the website: the test suite checks the native app has no service worker. |
 | SDKs | `package.json` | Capacitor (core, iOS, Android, App plugin) and `@capacitor-community/text-to-speech`. No analytics, ads, crash reporting, Firebase or sign-in. |
 | Text-to-speech | `js/audio.js` | Lines without a recorded clip are read by the device's own text-to-speech through the plugin. The app sends the text to the operating system, not to a server. |

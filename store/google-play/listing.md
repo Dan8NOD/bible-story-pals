@@ -121,12 +121,12 @@ If the bundle is built after PR #40 merges (sound on the first tap), add one lin
 
 ## Alt text (140 characters each)
 
-Play asks for alt text on each graphic. The screenshot names are the same in `store/screenshots/<en|es>/play-phone/` and `play-tablet/`.
+Play asks for alt text on each graphic. The screenshot names are the same in `store/screenshots/<en|es>/play-phone/` and `play-tablet/`. Each line fits both the phone and the tablet shot. The phone `01-map` cuts off the bottom row of stops, so its alt text does not give a number of stories.
 
 | File | English | Spanish |
 |---|---|---|
 | `feature-graphic-en/es.png` | Bible Story Pals: Noah's ark, a sheep, a child, a lion, a giraffe and an elephant by a rainbow on a green hill. (111) | Amiguitos de la Biblia: el arca de Noé, una oveja, un niño, un león, una jirafa y un elefante junto a un arcoíris. (114) |
-| `01-map.png` | Story Island map with twelve Bible stories, gold stars on the first three, and a switch for English, Spanish or both. (117) | Mapa de la Isla de las Historias con doce historias bíblicas, estrellas de oro en las tres primeras y botones de idioma. (120) |
+| `01-map.png` | Story Island map of Bible stories to pick from, gold stars on the first three, and a switch for English, Spanish or both. (121) | Mapa de la Isla de las Historias con historias bíblicas para escoger, estrellas de oro en las tres primeras y botones de idioma. (128) |
 | `02-both-languages.png` | A page of God Made the World with the words in English and in Spanish under the animals by the sea. (99) | Una página de Dios Creó el Mundo con el texto en inglés y en español debajo de los animales junto al mar. (105) |
 | `03-noah-game.png` | Noah's Big Boat game: tap the giraffes, elephants and sheep to bring them two by two into the ark. (98) | Juego del Gran Barco de Noé: toca las jirafas, los elefantes y las ovejas para subirlos de dos en dos al arca. (110) |
 | `04-moses-game.png` | Baby Moses game: steer the basket down the river, past a rock, to catch the water-lily flowers. (95) | Juego del Bebé Moisés: guía la canasta por el río, pasando una roca, para atrapar las flores. (93) |

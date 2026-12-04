@@ -14,6 +14,13 @@
 // Google Play sets: no plugin, like the Android build on `main`, which sells nothing.
 // Pass --play-shop once the Android build sells the stories (the free-to-play PR).
 // No set shows a price (guideline 2.3.7).
+//
+// Known limits, left to Dan because they are layout decisions:
+// - Short screens (both iPhone sets and play-phone) don't fit the home screen. On the
+//   iPhones the Story Island map is about 1.75 times the screen height, so 01-map shows
+//   only its first row, and 07-friendship-sea is scrolled so the header is off screen.
+// - Headless Chromium reports env(safe-area-inset-*) as 0. A real iPhone in landscape
+//   pulls the UI in from the sides and bottom, so the phone layout would be tighter.
 import { createServer } from 'node:http';
 import { readFile, mkdir } from 'node:fs/promises';
 import { join, extname, dirname } from 'node:path';
@@ -157,7 +164,10 @@ const SHOTS = [
     },
   },
   {
-    name: '07-friendship-sea', hash: '#/', state: (l) => state(l, { world: 'sea', stars: { ...STARS3, bigcatch: true } }),
+    // With padlocks (App Store, --play-shop) The Big Catch is locked, so it can't have
+    // stars: only the three free stories do (FREE_STORIES in js/unlocks.js).
+    name: '07-friendship-sea', hash: '#/',
+    state: (l, shop) => state(l, { world: 'sea', stars: shop ? STARS3 : { ...STARS3, bigcatch: true } }),
     ready: async (page) => { await page.waitForSelector('.map.sea .stop'); await page.waitForTimeout(1200); await showMap(page); await page.waitForTimeout(300); },
   },
 ];
@@ -199,7 +209,7 @@ for (const lang of langs) {
         try {
           if (!sessionStorage.getItem('shot')) { localStorage.setItem('bsp:v1', s); sessionStorage.setItem('shot', '1'); }
         } catch { /* ignore */ }
-      }, JSON.stringify(shot.state(lang)));
+      }, JSON.stringify(shot.state(lang, shop)));
       if (shop) await page.addInitScript(fakeShop, shot.owned || []);
       await page.goto(base + shot.hash);
       await page.evaluate(() => document.fonts.ready);
