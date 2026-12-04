@@ -93,6 +93,82 @@ const fail = (msg) => { throw new Error(msg); };
   await page.close();
 }
 
+// 3b. The grown-ups gates work with a keyboard or switch control and a screen reader,
+//     and close when Back leaves their screen. A hold cut short by Back used to finish
+//     anyway and open the grown-ups area over the screen Back went to.
+{
+  const page = await freshPage();
+  await page.goto(`${base}#/`);
+  await page.click('#parents');
+  await page.waitForSelector('.gate .hold');
+  const named = await page.evaluate(() => {
+    const box = document.querySelector('.gate [role=dialog]');
+    const title = document.getElementById(box.getAttribute('aria-labelledby'))?.textContent;
+    const how = document.getElementById(box.getAttribute('aria-describedby'))?.textContent;
+    const cancel = document.querySelector('.gate [data-act=cancel]').getAttribute('aria-label');
+    return { title, how, cancel, focus: document.activeElement?.classList.contains('hold') };
+  });
+  if (named.title !== 'Grown-ups only' || !/hold/i.test(named.how || '') || named.cancel !== 'Cancel') fail(`gate is not named for screen readers: ${JSON.stringify(named)}`);
+  if (!named.focus) fail('the hold button does not have focus when the gate opens');
+  // A short key press does nothing; holding Space for 3 seconds opens the grown-ups area.
+  await page.keyboard.down(' ');
+  await page.waitForTimeout(1000);
+  await page.keyboard.up(' ');
+  await page.waitForTimeout(2600);
+  if (await page.locator('.parents h2').count()) fail('a 1-second key press opened the grown-ups area');
+  await page.keyboard.down(' ');
+  await page.waitForSelector('.parents h2', { timeout: 6000 }).catch(() => fail('holding Space did not open the grown-ups area'));
+  await page.keyboard.up(' ');
+  // Escape closes the gate.
+  await page.goto(`${base}#/`);
+  await page.click('#parents');
+  await page.waitForSelector('.gate .hold');
+  await page.keyboard.press('Escape');
+  if (await page.locator('.gate').count()) fail('Escape did not close the gate');
+  // Back in the middle of a hold closes the gate and never finishes the hold.
+  await page.evaluate(() => { location.hash = '#/parents'; });
+  await page.waitForSelector('.gate .hold');
+  await page.locator('.gate .hold').dispatchEvent('pointerdown');
+  await page.waitForTimeout(1000);
+  await page.goBack();
+  await page.waitForTimeout(2800);
+  if (await page.locator('.gate').count()) fail('Back left the gate open');
+  if (await page.locator('.parents h2').count()) fail('a hold cut short by Back still opened the grown-ups area');
+  await page.close();
+}
+{
+  // The purchase gate (native apps only): Escape and Back close it without buying.
+  const page = await freshPage();
+  await page.addInitScript(() => {
+    localStorage.setItem('bsp:v1', JSON.stringify({ lang: 'en', narration: false, sfx: false, stars: {} }));
+    window.__buys = [];
+    window.Capacitor = {
+      isNativePlatform: () => true,
+      PluginHeaders: [{ name: 'Unlocks', methods: ['status', 'products', 'buy', 'restore'].map((name) => ({ name, rtype: 'promise' })) }],
+      nativePromise: async (plugin, method, options) => {
+        if (method === 'products') return { prices: Object.fromEntries(options.ids.map((id) => [id, '$0.99'])) };
+        if (method === 'buy') window.__buys.push(options.id);
+        return { owned: [] };
+      },
+    };
+  });
+  await page.goto(`${base}#/`);
+  await page.click('.stop[data-id="daniel"]');
+  await page.waitForSelector('.unlock-wall');
+  await page.click('[data-act=story]');
+  await page.waitForSelector('.gate .keypad');
+  await page.keyboard.press('Escape');
+  if (await page.locator('.gate').count()) fail('Escape did not close the purchase gate');
+  await page.click('[data-act=story]');
+  await page.waitForSelector('.gate .keypad');
+  await page.goBack();
+  await page.waitForFunction(() => !location.hash.startsWith('#/story/'));
+  if (await page.locator('.gate').count()) fail('Back left the purchase gate open over another screen');
+  if ((await page.evaluate(() => window.__buys)).length) fail('closing the purchase gate bought something');
+  await page.close();
+}
+console.log('✓ grown-ups gates: keyboard hold, names, Escape, and Back closes them');
+
 // 4. With sound off, the listen button speaks anyway; a game sound then cuts it off.
 //    The caption's "speaking" glow used to stay on after that.
 {
