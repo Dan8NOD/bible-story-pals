@@ -219,8 +219,12 @@ for (const k of Object.keys(sfx)) {
 }
 
 // Mobile browsers only allow audio after a user gesture: unlock both systems on first touch.
+// For a finger, browsers count the end of the touch as the gesture, not pointerdown (a mouse
+// press counts at once), so a touch waits for touchend/click before unlocking.
+const UNLOCK_EVENTS = ['pointerdown', 'touchend', 'click', 'keydown'];
 export function unlockAudio() {
-  const unlock = () => {
+  const unlock = (e) => {
+    if (e.type === 'pointerdown' && e.pointerType !== 'mouse') return;
     try { ac(); } catch { /* ignore */ }
     if (synth) {
       const u = new SpeechSynthesisUtterance(' ');
@@ -232,7 +236,7 @@ export function unlockAudio() {
       player.src = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=';
       player.play().catch(() => {});
     }
-    window.removeEventListener('pointerdown', unlock, true);
+    UNLOCK_EVENTS.forEach((ev) => window.removeEventListener(ev, unlock, true));
   };
-  window.addEventListener('pointerdown', unlock, true);
+  UNLOCK_EVENTS.forEach((ev) => window.addEventListener(ev, unlock, true));
 }
