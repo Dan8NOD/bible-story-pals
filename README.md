@@ -77,6 +77,11 @@ npm test
 reward screen, checks language switching and phone layouts, and fails on any console error.
 Add `--shots <dir>` to save a screenshot of every screen.
 
+`tests/content.test.mjs` needs no browser, so it also works where Chromium can't be installed.
+It checks the story and prayer data: both languages on every line, art and backgrounds that exist,
+pictures inside the stage, what each game type needs, a passage for every story, and that
+`audio/manifest.json` matches the clips in `audio/`. `npm test` runs it first.
+
 ## Publish it
 
 **Web (fastest, free):** every push to `main` deploys to GitHub Pages through `.github/workflows/pages.yml`.
