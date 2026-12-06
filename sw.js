@@ -1,10 +1,10 @@
 // Offline support: cache the whole (tiny) app on install, serve cache-first.
-const VERSION = 'bsp-v15';
+const VERSION = 'bsp-v16';
 const FILES = [
   './', 'index.html', 'manifest.webmanifest', 'css/style.css', 'fonts/baloo2-latin.woff2',
   'js/main.js', 'js/art.js', 'js/audio.js', 'js/games.js', 'js/i18n.js', 'js/store.js', 'js/stories.js', 'js/config.js', 'js/phrases.js', 'js/unlocks.js', 'js/prayers.js',
   'audio/manifest.json', 'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-180.png',
-  ...['pop', 'tap', 'ding', 'boing', 'whoosh', 'splash', 'bump', 'page', 'tada'].map((n) => `audio/sfx/${n}.mp3`),
+  ...['pop', 'tap', 'ding', 'boing', 'whoosh', 'splash', 'bump', 'page', 'tada', 'story_done', 'prayer_done', 'unlocked'].map((n) => `audio/sfx/${n}.mp3`),
 ];
 
 self.addEventListener('install', (e) => {

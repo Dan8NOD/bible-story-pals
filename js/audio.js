@@ -198,7 +198,8 @@ function noise(start, dur, { vol = 0.2, from = 2000, to = 400 } = {}) {
 // Recorded sound effects (ElevenLabs, audio/sfx/<name>.mp3) replace the synthesized
 // ones once they have loaded. A missing or undecodable file keeps the synth version.
 // Each clip skips its leading silence and is levelled to the same peak.
-const SFX_FILES = ['pop', 'tap', 'ding', 'boing', 'whoosh', 'splash', 'bump', 'page', 'tada'];
+// story_done, prayer_done and unlocked are short music stings; without them those moments play tada.
+const SFX_FILES = ['pop', 'tap', 'ding', 'boing', 'whoosh', 'splash', 'bump', 'page', 'tada', 'story_done', 'prayer_done', 'unlocked'];
 const SFX_PEAK = 0.45;
 const recorded = {};
 
@@ -256,6 +257,9 @@ export const sfx = {
     tone(1319, 0.5, 0.7, { type: 'triangle', vol: 0.25 });
   },
   page() { if (!playRecorded('page')) noise(0, 0.18, { from: 4000, to: 1500, vol: 0.06 }); },
+  storyDone() { if (!playRecorded('story_done')) sfx.tada(); },
+  prayerDone() { if (!playRecorded('prayer_done')) sfx.tada(); },
+  unlocked() { if (!playRecorded('unlocked')) sfx.tada(); },
 };
 
 // Wrap so muting is respected in one place.

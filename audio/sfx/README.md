@@ -27,3 +27,17 @@ a take (68 per sound). The kept take was picked by measuring each take: one clea
 | **Total** | | 36 | **612** | |
 
 Account before this batch: 17,593 of 221,478 used (203,885 left). The Dell's share for December is 40,000.
+
+## Music stings (2026-12-06)
+
+Three short stings (eleven_music_v2_5, 2 takes each, 900 credits a take) replace the shared tada at three
+moments: finishing a story (`story_done`), finishing a prayer (`prayer_done`) and unlocking stories (`unlocked`).
+Missing files fall back to tada. ElevenLabs flow S4nHThuad8inrHVgCelE.
+
+| file | prompt (short) | kept | discarded | credits |
+|---|---|---|---|---|
+| story_done.mp3 | joyful glockenspiel and celesta arpeggio, strings swell, bright major chord, 6 s | 3W0RgpXgxugps0F9INCq | X0pVR6qp5RqaV8ElkemL | 1,800 |
+| prayer_done.mp3 | peaceful organ pad and harp, gentle bells, soft chord fading out, 6 s | IqTW7zZQMpXvGgZd4WpW | 6SRau00vMKPkVaPmveXx | 1,800 |
+| unlocked.mp3 | sparkling harp glissando, chimes, short brass-and-strings flourish, 4 s | Tpb9guVo0Cnl19GuLxAz | i6pzTV0N6Hlq2c29AOPR | 1,800 |
+
+Total 5,400 credits.

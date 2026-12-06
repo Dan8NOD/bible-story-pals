@@ -507,7 +507,7 @@ function rewardScreen(story) {
   app.querySelector('[data-act=home]').addEventListener('click', () => go('#/'));
   app.querySelector('[data-act=again]').addEventListener('click', () => go(`#/story/${story.id}/0`));
   app.querySelector('[data-act=next]').addEventListener('click', () => go(`#/story/${nextStory.id}/0`));
-  sfx.tada();
+  sfx.storyDone();
   const praise = pick(PRAISE);
   speak([praise, story.lesson]);
 }
@@ -654,7 +654,7 @@ function amenScreen(prayer) {
   app.querySelector('[data-act=home]').addEventListener('click', () => go('#/'));
   app.querySelector('[data-act=again]').addEventListener('click', () => { prayerPaused = false; go(`#/pray/${prayer.id}/0`); });
   app.querySelector('[data-act=more]').addEventListener('click', () => go('#/prayers'));
-  sfx.tada();
+  sfx.prayerDone();
   speak(prayer.closing);
 }
 
@@ -715,7 +715,7 @@ function unlockFlow(product, btns, note, isPaid, onPaid) {
     const r = await buy(product);
     if (gen !== generation) return;
     btns.forEach((b) => { b.disabled = false; });
-    if (isPaid()) { note.textContent = ''; sfx.tada(); onPaid(); return; }
+    if (isPaid()) { note.textContent = ''; sfx.unlocked(); onPaid(); return; }
     if (r.pending) {
       note.textContent = P.pending;
       const poll = setInterval(async () => {
