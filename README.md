@@ -77,6 +77,10 @@ npm test
 reward screen, checks language switching and phone layouts, and fails on any console error.
 Add `--shots <dir>` to save a screenshot of every screen.
 
+`npm run test:offline` runs the service-worker and narration-fallback checks in Node,
+without a browser. URL paths in the precache check use forward slashes on every OS;
+CI runs the complete suite on Linux and Windows.
+
 ## Publish it
 
 **Web (fastest, free):** every push to `main` deploys to GitHub Pages through `.github/workflows/pages.yml`.
@@ -172,8 +176,9 @@ in-app support later.
   kids' Bible apps have far less competition than English ones.
 - **Keywords:** kids bible, bible stories for kids, preschool, toddler, bilingual, español, biblia para niños,
   historias bíblicas, Noah's ark, Christian games.
-- **Screenshots:** use the reward screen, Noah's ark game and the EN + ES caption. Run `npm test -- --shots shots/`
-  to capture them all.
+- **Screenshots:** use the reward screen, Noah's ark game and the EN + ES caption. Run `node tests/play-through.mjs --shots shots/`
+  to capture them all. `npm run screenshots:phones` captures both maps in English and Spanish at the
+  three phone store sizes; see [the screenshot notes](store/README.md) for provenance and limitations.
 - **No ads, 3 free stories** is the hook (the website stays free). Churches, Sunday schools, Christian preschools and homeschool co-ops share
   apps like this. A one-page flyer with a QR code to the web version is a cheap way to reach them.
 - **Retention:** add a new story every few weeks (see roadmap) so families come back.
