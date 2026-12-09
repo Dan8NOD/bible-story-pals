@@ -16,9 +16,6 @@
 // No set shows a price (guideline 2.3.7).
 //
 // Known limits, left to Dan because they are layout decisions:
-// - Short screens (both iPhone sets and play-phone) don't fit the home screen. On the
-//   iPhones the Story Island map is about 1.75 times the screen height, so 01-map shows
-//   only its first row, and 07-friendship-sea is scrolled so the header is off screen.
 // - Headless Chromium reports env(safe-area-inset-*) as 0. A real iPhone in landscape
 //   pulls the UI in from the sides and bottom, so the phone layout would be tighter.
 import { createServer } from 'node:http';
@@ -77,7 +74,7 @@ async function tapItem(page, sel) {
   return !!r;
 }
 
-// On a short phone the home screen scrolls; bring the whole map into view.
+// Bring the map into view if the home screen scrolls at the selected size.
 const showMap = (page) => page.evaluate(() => {
   const main = document.querySelector('main.home');
   const map = document.querySelector('.map');

@@ -40,13 +40,13 @@ Every set has the same seven screens, in this order:
 
 | File | What it shows |
 |---|---|
-| `01-map` | Story Island with three stories done (gold stars) and the Christmas Special banner. Only the iPad and Play tablet shots show the whole map. The phone shots cut it off (see "Not checked"). |
+| `01-map` | Story Island with three stories done (gold stars) and the Christmas Special banner. The map is visible in full in each set. |
 | `02-both-languages` | A page of God Made the World in EN + ES mode, with English and Spanish captions together |
 | `03-noah-game` | Noah's Big Boat, two animals already on board |
 | `04-moses-game` | Baby Moses: the basket floats down the river, and one flower has been caught |
 | `05-memory-match` | Jesus Is Baptized: a memory match with one pair found and one card turned over |
 | `06-reward` | "You earned a star!" after Noah, with the lesson and confetti |
-| `07-friendship-sea` | Friendship Sea, the second map. In the App Store sets, its three stories are locked and have no stars, so the counter reads 3/15 (on iPad; on the iPhones it is scrolled off screen). In the Play sets, The Big Catch has three stars (4/15), because the Android build sells nothing. |
+| `07-friendship-sea` | Friendship Sea, the second map. In the App Store sets, its three stories are locked and have no stars, so the counter reads 3/15. In the Play sets, The Big Catch has three stars (4/15), because the Android build sells nothing. |
 
 `02-both-languages` is the same picture in the `en` and `es` folders, because EN + ES mode reads both languages.
 
@@ -94,19 +94,14 @@ The script stops with an error if the page logs one.
   - Play tablet: 7, which meets the minimum of 4 and stays within 8.
 - **No store-policy problems:** there are no device frames, no prices, and no "best", "#1" or "free" claims in any image.
 
+## Checks done on 2026-12-08
+
+- **Phone map screenshots:** `01-map` and `07-friendship-sea` were retaken and visually checked on 2026-12-08 in both languages at both iPhone sizes and the Play phone size, after the landscape phone layout change. Both maps and navigation fit in those captures. Other screenshots retain their earlier captures.
+
 ## Not checked
 
 - **Store previews:** the files have not been uploaded, so App Store Connect and Play Console have not shown how they look in their previews.
 - **Spanish text:** a native speaker has not reviewed it.
-- **Small phone layout.** The home screen does not fit a phone on its side. This is how the game lays out today, so the shots show it. Fixing it is a design decision for Dan. Eight App Store files and four Play files are affected:
-
-  | Set (CSS viewport) | `01-map` | `07-friendship-sea` |
-  |---|---|---|
-  | `iphone-6.9` (956 × 440), en and es | Only the first row of 4 stops shows, out of 12 on the island. The Christmas Special banner is cut to a red bar with no text at the bottom edge. The Baby Moses stop touches the "Tap a place on the map" line. | Scrolled so the whole header (title, language switch, star counter, map tabs) is off screen. Grey slivers of the tabs show at the top edge, and the two lower islands are cut at the bottom edge. |
-  | `iphone-6.3` (874 × 402), en and es | The same, but the banner doesn't show at all. Apple lists this size as required. | The same as 6.9. |
-  | `play-phone` (960 × 540), en and es | The bottom row of stops runs off the screen, so their names are cut. The first row covers part of "Tap a place on the map". | Scrolled down, so the top of the title and sheep badge is cut off. |
-
-  On the iPhones the island map is about 1.75 times the screen height (776 of 440 and 707 of 402 CSS pixels), so no scroll position shows it all. The script does not shrink the page to fit, because then the shots would not show the app as it is. Upload the iPhone sets in the order given above.
 - **Safe areas.** `css/style.css` uses `env(safe-area-inset-*)`, and `index.html` sets `viewport-fit=cover`. Headless Chromium reports those insets as 0. A real iPhone Pro or Pro Max on its side pulls the UI in from the sides (Dynamic Island) and the bottom (home indicator), so the phone layout would be tighter than the shots show. The inset values were not checked on a device or simulator.
 
 ## Repo weight
