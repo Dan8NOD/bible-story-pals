@@ -6,7 +6,7 @@
 // Run: node tests/offline.test.mjs
 import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
-import { join, dirname, extname } from 'node:path';
+import { join, dirname, extname, posix } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import vm from 'node:vm';
 
@@ -117,10 +117,10 @@ const walk = (file) => {
   if (needed.has(file) && file !== 'js/main.js') return;
   needed.add(file);
   const src = read(file).toString();
-  for (const [, ref] of src.matchAll(/^import\s[^'"]*['"](\.\/[^'"]+)['"]/gm)) walk(join(dirname(file), ref));
+  for (const [, ref] of src.matchAll(/^import\s[^'"]*['"](\.\/[^'"]+)['"]/gm)) walk(posix.join(posix.dirname(file), ref));
 };
 walk('js/main.js');
-for (const [, ref] of read('css/style.css').toString().matchAll(/url\(['"]?([^'")]+)['"]?\)/g)) needed.add(join('css', ref));
+for (const [, ref] of read('css/style.css').toString().matchAll(/url\(['"]?([^'")]+)['"]?\)/g)) needed.add(posix.join('css', ref));
 for (const icon of JSON.parse(read('manifest.webmanifest')).icons) needed.add(icon.src);
 const missing = [...needed].filter((f) => !FILES.includes(f));
 assert.deepEqual(missing, [], `sw.js doesn't precache ${missing.join(', ')}, so it isn't there offline`);
