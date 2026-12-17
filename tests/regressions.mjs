@@ -9,13 +9,23 @@ import { createRequire } from 'node:module';
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const { chromium } = createRequire(import.meta.url)('playwright');
 
-const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2', '.json': 'application/json' };
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2', '.json': 'application/json', '.mp3': 'audio/mpeg' };
+// Answers Range requests with a 206, the way GitHub Pages does.
 const server = createServer(async (req, res) => {
   let path = decodeURIComponent(new URL(req.url, 'http://x').pathname);
   if (path.endsWith('/')) path += 'index.html';
   try {
     const body = await readFile(join(root, path));
-    res.writeHead(200, { 'content-type': TYPES[extname(path)] || 'application/octet-stream' });
+    const type = TYPES[extname(path)] || 'application/octet-stream';
+    const range = /^bytes=(\d+)-(\d*)$/.exec(req.headers.range || '');
+    if (range) {
+      const start = Number(range[1]);
+      const end = range[2] ? Math.min(Number(range[2]), body.length - 1) : body.length - 1;
+      res.writeHead(206, { 'content-type': type, 'accept-ranges': 'bytes', 'content-range': `bytes ${start}-${end}/${body.length}` });
+      res.end(body.subarray(start, end + 1));
+      return;
+    }
+    res.writeHead(200, { 'content-type': type, 'accept-ranges': 'bytes' });
     res.end(body);
   } catch {
     res.writeHead(404); res.end();
@@ -236,6 +246,72 @@ console.log('✓ stars stay big on a phone when there are many');
   await tablet.close();
 }
 console.log('✓ Daniel\'s game can be finished on a phone, and the counter never takes a tap');
+
+// 8. Offline narration. <audio> asks for clips with Range requests and the server answers
+//    206, which the service worker's cache refuses, so no clip was ever kept for offline play.
+{
+  const { clips } = JSON.parse(await readFile(join(root, 'audio/manifest.json'), 'utf8'));
+  const clip = `audio/en/${clips.en[0]}.mp3`;
+  const context = await browser.newContext();
+  const page = await context.newPage();
+  page.on('pageerror', (e) => errors.push(String(e)));
+  await page.goto(base);
+  await page.evaluate(() => navigator.serviceWorker.ready);
+  await page.waitForFunction(() => !!navigator.serviceWorker.controller, null, { timeout: 10000 })
+    .catch(() => fail('the service worker never took charge of the page'));
+  const load = (src) => page.evaluate((s) => new Promise((resolve) => {
+    const a = new Audio();
+    a.preload = 'auto';
+    a.onloadedmetadata = () => resolve(`ok ${a.duration.toFixed(1)}s`);
+    a.onerror = () => resolve(`error ${a.error?.code}`);
+    a.src = s;
+    a.load();
+    setTimeout(() => resolve('timeout'), 8000);
+  }), src);
+  const online = await load(clip);
+  if (!online.startsWith('ok')) fail(`clip didn't load online: ${online}`);
+  await page.waitForFunction((u) => caches.match(u).then((r) => !!r), new URL(clip, base).href, { timeout: 5000 })
+    .catch(() => fail('the service worker did not keep the clip the player asked for'));
+  await context.setOffline(true);
+  // A new query string keeps the media cache out of it: the worker must serve the clip.
+  const off = await load(`${clip}?offline=1`);
+  if (!off.startsWith('ok')) fail(`kept clip didn't play offline: ${off}`);
+  const piece = await page.evaluate(async (u) => {
+    const r = await fetch(u, { headers: { Range: 'bytes=10-19' } });
+    return `${r.status} ${r.headers.get('content-range')} ${(await r.arrayBuffer()).byteLength}`;
+  }, clip);
+  if (!/^206 bytes 10-19\/\d+ 10$/.test(piece)) fail(`offline piece of a clip: ${piece}`);
+  await context.close();
+}
+console.log('✓ narration clips are kept and play offline');
+
+// 9. A clip that can't be played (offline before it was kept) is read by the device's voice
+//    instead of leaving the page silent.
+{
+  const context = await browser.newContext({ serviceWorkers: 'block' });
+  await context.route('**/*.mp3', (r) => r.abort('internetdisconnected'));
+  await context.addInitScript(() => {
+    window.__said = [];
+    Object.defineProperty(window, 'speechSynthesis', {
+      configurable: true,
+      value: {
+        getVoices: () => [],
+        addEventListener() {},
+        cancel() {},
+        speak(u) { window.__said.push(u.text); setTimeout(() => u.onend?.(), 0); },
+      },
+    });
+  });
+  const page = await context.newPage();
+  page.on('pageerror', (e) => errors.push(String(e)));
+  const { STORIES } = await import('../js/stories.js');
+  const line = STORIES[0].pages[0].text.en;
+  await page.goto(`${base}#/story/${STORIES[0].id}/0`);
+  await page.waitForFunction((t) => window.__said.includes(t), line, { timeout: 8000 })
+    .catch(() => fail('a clip that failed to play left the line unread'));
+  await context.close();
+}
+console.log('✓ a clip that fails falls back to the device voice');
 
 await browser.close();
 server.close();
