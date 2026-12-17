@@ -405,15 +405,17 @@ for (const [width, height] of [[800, 360], [874, 402], [956, 440], [960, 540]]) 
         const stops = [...document.querySelectorAll('.map .stop')].map((d) => d.getBoundingClientRect());
         const discs = [...document.querySelectorAll('.map .stop .disc')].map((d) => d.getBoundingClientRect());
         const tabs = document.querySelector('.world-tabs').getBoundingClientRect();
+        const words = [...document.querySelectorAll('.map-title h2, .map-title p')].map((el) => { const r = document.createRange(); r.selectNodeContents(el); return r.getBoundingClientRect(); }).filter((r) => r.width);
         return {
           scrolls: home.scrollHeight > home.clientHeight + 1,
           off: stops.filter((r) => r.top < 0 || r.bottom > innerHeight || r.left < 0 || r.right > innerWidth).length,
+          covered: words.some((w) => discs.some((d) => d.left < w.right && d.right > w.left && d.top < w.bottom - 4 && d.bottom > w.top)),
           smallest: Math.round(Math.min(...discs.map((r) => r.width))),
           tabsBottom: Math.round(tabs.bottom),
           h: innerHeight,
         };
       });
-      if (box.scrolls || box.off || box.smallest < 44 || box.tabsBottom > box.h) fail(`home map ${world} doesn't fit ${width}x${height} in ${lang}: ${JSON.stringify(box)}`);
+      if (box.scrolls || box.off || box.covered || box.smallest < 44 || box.tabsBottom > box.h) fail(`home map ${world} doesn't fit ${width}x${height} in ${lang}: ${JSON.stringify(box)}`);
     }
     await page.close();
   }
