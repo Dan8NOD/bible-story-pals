@@ -9,13 +9,23 @@ import { createRequire } from 'node:module';
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const { chromium } = createRequire(import.meta.url)('playwright');
 
-const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2', '.json': 'application/json' };
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2', '.json': 'application/json', '.mp3': 'audio/mpeg' };
+// Answers Range requests with a 206, the way GitHub Pages does.
 const server = createServer(async (req, res) => {
   let path = decodeURIComponent(new URL(req.url, 'http://x').pathname);
   if (path.endsWith('/')) path += 'index.html';
   try {
     const body = await readFile(join(root, path));
-    res.writeHead(200, { 'content-type': TYPES[extname(path)] || 'application/octet-stream' });
+    const type = TYPES[extname(path)] || 'application/octet-stream';
+    const range = /^bytes=(\d+)-(\d*)$/.exec(req.headers.range || '');
+    if (range) {
+      const start = Number(range[1]);
+      const end = range[2] ? Math.min(Number(range[2]), body.length - 1) : body.length - 1;
+      res.writeHead(206, { 'content-type': type, 'accept-ranges': 'bytes', 'content-range': `bytes ${start}-${end}/${body.length}` });
+      res.end(body.subarray(start, end + 1));
+      return;
+    }
+    res.writeHead(200, { 'content-type': type, 'accept-ranges': 'bytes' });
     res.end(body);
   } catch {
     res.writeHead(404); res.end();
@@ -92,6 +102,82 @@ const fail = (msg) => { throw new Error(msg); };
   console.log('✓ #/parents asks for the hold');
   await page.close();
 }
+
+// 3b. The grown-ups gates work with a keyboard or switch control and a screen reader,
+//     and close when Back leaves their screen. A hold cut short by Back used to finish
+//     anyway and open the grown-ups area over the screen Back went to.
+{
+  const page = await freshPage();
+  await page.goto(`${base}#/`);
+  await page.click('#parents');
+  await page.waitForSelector('.gate .hold');
+  const named = await page.evaluate(() => {
+    const box = document.querySelector('.gate [role=dialog]');
+    const title = document.getElementById(box.getAttribute('aria-labelledby'))?.textContent;
+    const how = document.getElementById(box.getAttribute('aria-describedby'))?.textContent;
+    const cancel = document.querySelector('.gate [data-act=cancel]').getAttribute('aria-label');
+    return { title, how, cancel, focus: document.activeElement?.classList.contains('hold') };
+  });
+  if (named.title !== 'Grown-ups only' || !/hold/i.test(named.how || '') || named.cancel !== 'Cancel') fail(`gate is not named for screen readers: ${JSON.stringify(named)}`);
+  if (!named.focus) fail('the hold button does not have focus when the gate opens');
+  // A short key press does nothing; holding Space for 3 seconds opens the grown-ups area.
+  await page.keyboard.down(' ');
+  await page.waitForTimeout(1000);
+  await page.keyboard.up(' ');
+  await page.waitForTimeout(2600);
+  if (await page.locator('.parents h2').count()) fail('a 1-second key press opened the grown-ups area');
+  await page.keyboard.down(' ');
+  await page.waitForSelector('.parents h2', { timeout: 6000 }).catch(() => fail('holding Space did not open the grown-ups area'));
+  await page.keyboard.up(' ');
+  // Escape closes the gate.
+  await page.goto(`${base}#/`);
+  await page.click('#parents');
+  await page.waitForSelector('.gate .hold');
+  await page.keyboard.press('Escape');
+  if (await page.locator('.gate').count()) fail('Escape did not close the gate');
+  // Back in the middle of a hold closes the gate and never finishes the hold.
+  await page.evaluate(() => { location.hash = '#/parents'; });
+  await page.waitForSelector('.gate .hold');
+  await page.locator('.gate .hold').dispatchEvent('pointerdown');
+  await page.waitForTimeout(1000);
+  await page.goBack();
+  await page.waitForTimeout(2800);
+  if (await page.locator('.gate').count()) fail('Back left the gate open');
+  if (await page.locator('.parents h2').count()) fail('a hold cut short by Back still opened the grown-ups area');
+  await page.close();
+}
+{
+  // The purchase gate (native apps only): Escape and Back close it without buying.
+  const page = await freshPage();
+  await page.addInitScript(() => {
+    localStorage.setItem('bsp:v1', JSON.stringify({ lang: 'en', narration: false, sfx: false, stars: {} }));
+    window.__buys = [];
+    window.Capacitor = {
+      isNativePlatform: () => true,
+      PluginHeaders: [{ name: 'Unlocks', methods: ['status', 'products', 'buy', 'restore'].map((name) => ({ name, rtype: 'promise' })) }],
+      nativePromise: async (plugin, method, options) => {
+        if (method === 'products') return { prices: Object.fromEntries(options.ids.map((id) => [id, '$0.99'])) };
+        if (method === 'buy') window.__buys.push(options.id);
+        return { owned: [] };
+      },
+    };
+  });
+  await page.goto(`${base}#/`);
+  await page.click('.stop[data-id="daniel"]');
+  await page.waitForSelector('.unlock-wall');
+  await page.click('[data-act=story]');
+  await page.waitForSelector('.gate .keypad');
+  await page.keyboard.press('Escape');
+  if (await page.locator('.gate').count()) fail('Escape did not close the purchase gate');
+  await page.click('[data-act=story]');
+  await page.waitForSelector('.gate .keypad');
+  await page.goBack();
+  await page.waitForFunction(() => !location.hash.startsWith('#/story/'));
+  if (await page.locator('.gate').count()) fail('Back left the purchase gate open over another screen');
+  if ((await page.evaluate(() => window.__buys)).length) fail('closing the purchase gate bought something');
+  await page.close();
+}
+console.log('✓ grown-ups gates: keyboard hold, names, Escape, and Back closes them');
 
 // 4. With sound off, the listen button speaks anyway; a game sound then cuts it off.
 //    The caption's "speaking" glow used to stay on after that.
@@ -236,6 +322,105 @@ console.log('✓ stars stay big on a phone when there are many');
   await tablet.close();
 }
 console.log('✓ Daniel\'s game can be finished on a phone, and the counter never takes a tap');
+
+// 8. Offline narration. <audio> asks for clips with Range requests and the server answers
+//    206, which the service worker's cache refuses, so no clip was ever kept for offline play.
+{
+  const { clips } = JSON.parse(await readFile(join(root, 'audio/manifest.json'), 'utf8'));
+  const clip = `audio/en/${clips.en[0]}.mp3`;
+  const context = await browser.newContext();
+  const page = await context.newPage();
+  page.on('pageerror', (e) => errors.push(String(e)));
+  await page.goto(base);
+  await page.evaluate(() => navigator.serviceWorker.ready);
+  await page.waitForFunction(() => !!navigator.serviceWorker.controller, null, { timeout: 10000 })
+    .catch(() => fail('the service worker never took charge of the page'));
+  const load = (src) => page.evaluate((s) => new Promise((resolve) => {
+    const a = new Audio();
+    a.preload = 'auto';
+    a.onloadedmetadata = () => resolve(`ok ${a.duration.toFixed(1)}s`);
+    a.onerror = () => resolve(`error ${a.error?.code}`);
+    a.src = s;
+    a.load();
+    setTimeout(() => resolve('timeout'), 8000);
+  }), src);
+  const online = await load(clip);
+  if (!online.startsWith('ok')) fail(`clip didn't load online: ${online}`);
+  await page.waitForFunction((u) => caches.match(u).then((r) => !!r), new URL(clip, base).href, { timeout: 5000 })
+    .catch(() => fail('the service worker did not keep the clip the player asked for'));
+  await context.setOffline(true);
+  // A new query string keeps the media cache out of it: the worker must serve the clip.
+  const off = await load(`${clip}?offline=1`);
+  if (!off.startsWith('ok')) fail(`kept clip didn't play offline: ${off}`);
+  const piece = await page.evaluate(async (u) => {
+    const r = await fetch(u, { headers: { Range: 'bytes=10-19' } });
+    return `${r.status} ${r.headers.get('content-range')} ${(await r.arrayBuffer()).byteLength}`;
+  }, clip);
+  if (!/^206 bytes 10-19\/\d+ 10$/.test(piece)) fail(`offline piece of a clip: ${piece}`);
+  await context.close();
+}
+console.log('✓ narration clips are kept and play offline');
+
+// 9. A clip that can't be played (offline before it was kept) is read by the device's voice
+//    instead of leaving the page silent.
+{
+  const context = await browser.newContext({ serviceWorkers: 'block' });
+  await context.route('**/*.mp3', (r) => r.abort('internetdisconnected'));
+  await context.addInitScript(() => {
+    window.__said = [];
+    Object.defineProperty(window, 'speechSynthesis', {
+      configurable: true,
+      value: {
+        getVoices: () => [],
+        addEventListener() {},
+        cancel() {},
+        speak(u) { window.__said.push(u.text); setTimeout(() => u.onend?.(), 0); },
+      },
+    });
+  });
+  const page = await context.newPage();
+  page.on('pageerror', (e) => errors.push(String(e)));
+  const { STORIES } = await import('../js/stories.js');
+  const line = STORIES[0].pages[0].text.en;
+  await page.goto(`${base}#/story/${STORIES[0].id}/0`);
+  await page.waitForFunction((t) => window.__said.includes(t), line, { timeout: 8000 })
+    .catch(() => fail('a clip that failed to play left the line unread'));
+  await context.close();
+}
+console.log('✓ a clip that fails falls back to the device voice');
+// On landscape phones 780px and wider the whole story map fits beside the menu column: every
+// stop and its name are on screen without scrolling, on both maps and in all three language modes.
+for (const [width, height] of [[800, 360], [874, 402], [956, 440], [960, 540]]) {
+  for (const lang of ['en', 'es', 'both']) {
+    const page = await freshPage({ width, height });
+    await page.goto(`${base}#/`);
+    await page.evaluate((lang) => localStorage.setItem('bsp:v1', JSON.stringify({ ...JSON.parse(localStorage.getItem('bsp:v1') || '{}'), lang })), lang);
+    await page.reload();
+    for (const world of [0, 1]) {
+      if (world) await page.locator('.world-tab').nth(1).click();
+      await page.waitForSelector('.map .stop');
+      await page.waitForTimeout(900); // pop-in animation
+      const box = await page.evaluate(() => {
+        const home = document.querySelector('.home');
+        const stops = [...document.querySelectorAll('.map .stop')].map((d) => d.getBoundingClientRect());
+        const discs = [...document.querySelectorAll('.map .stop .disc')].map((d) => d.getBoundingClientRect());
+        const tabs = document.querySelector('.world-tabs').getBoundingClientRect();
+        const words = [...document.querySelectorAll('.map-title h2, .map-title p')].map((el) => { const r = document.createRange(); r.selectNodeContents(el); return r.getBoundingClientRect(); }).filter((r) => r.width);
+        return {
+          scrolls: home.scrollHeight > home.clientHeight + 1,
+          off: stops.filter((r) => r.top < 0 || r.bottom > innerHeight || r.left < 0 || r.right > innerWidth).length,
+          covered: words.some((w) => discs.some((d) => d.left < w.right && d.right > w.left && d.top < w.bottom - 4 && d.bottom > w.top)),
+          smallest: Math.round(Math.min(...discs.map((r) => r.width))),
+          tabsBottom: Math.round(tabs.bottom),
+          h: innerHeight,
+        };
+      });
+      if (box.scrolls || box.off || box.covered || box.smallest < 44 || box.tabsBottom > box.h) fail(`home map ${world} doesn't fit ${width}x${height} in ${lang}: ${JSON.stringify(box)}`);
+    }
+    await page.close();
+  }
+}
+console.log('✓ home maps fit landscape phones without scrolling');
 
 await browser.close();
 server.close();

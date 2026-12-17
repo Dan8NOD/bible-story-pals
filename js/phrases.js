@@ -1,7 +1,7 @@
 // Every line the game can say aloud, plus the id each recorded clip is saved
 // under. tools/voices.mjs records these; audio.js plays them.
 
-import { STORIES } from './stories.js';
+import { STORIES, WORLDS } from './stories.js';
 import { PRAYERS } from './prayers.js';
 import { UI, PRAISE, countWord } from './i18n.js';
 
@@ -42,6 +42,9 @@ export function allPhrases() {
     for (let n = 1; n <= 10; n++) add(countWord(n));
     add(UI.tryAgain);
     add(UI.welcome);
+    // Said when a world tab is picked, and on the locked-story and locked-prayer screens.
+    WORLDS.forEach((w) => add(w.title));
+    add(UI.askGrownup);
   };
   const prayers = () => {
     add(UI.prayTogether);

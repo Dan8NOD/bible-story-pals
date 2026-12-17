@@ -12,7 +12,18 @@ function defaults() {
 let state = defaults();
 try {
   const raw = localStorage.getItem(KEY);
-  if (raw) state = { ...state, ...JSON.parse(raw) };
+  const saved = raw && JSON.parse(raw);
+  if (saved && typeof saved === 'object' && !Array.isArray(saved)) {
+    const { lang, stars, narration, sfx } = saved;
+    state = {
+      ...state,
+      ...saved,
+      lang: ['en', 'es', 'both'].includes(lang) ? lang : state.lang,
+      stars: stars && typeof stars === 'object' && !Array.isArray(stars) ? stars : state.stars,
+      narration: typeof narration === 'boolean' ? narration : state.narration,
+      sfx: typeof sfx === 'boolean' ? sfx : state.sfx,
+    };
+  }
 } catch { /* storage unavailable */ }
 
 function save() {
