@@ -85,7 +85,7 @@ Google Play takes each versionCode once. Before every later upload, raise `versi
 | Advertising ID | No |
 | News, health, financial features, government | No |
 
-The privacy page on `main` says there are no in-app purchases, which is true for Android. PR #17 rewrites that page around App Store purchases. When it merges, the page needs a line saying that the Android app has no purchases, or the Play listing will point at a policy that describes the wrong store.
+The privacy page covers both stores: it says the Android app has no in-app purchases and includes every story, and that purchases are on iPhone and iPad only. If Android ever gets purchases, update that page first.
 
 ## Store listing
 
