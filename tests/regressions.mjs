@@ -237,6 +237,38 @@ console.log('✓ stars stay big on a phone when there are many');
 }
 console.log('✓ Daniel\'s game can be finished on a phone, and the counter never takes a tap');
 
+// On landscape phones 780px and wider the whole story map fits beside the menu column: every
+// stop and its name are on screen without scrolling, on both maps and in all three language modes.
+for (const [width, height] of [[800, 360], [874, 402], [956, 440], [960, 540]]) {
+  for (const lang of ['en', 'es', 'both']) {
+    const page = await freshPage({ width, height });
+    await page.goto(`${base}#/`);
+    await page.evaluate((lang) => localStorage.setItem('bsp:v1', JSON.stringify({ ...JSON.parse(localStorage.getItem('bsp:v1') || '{}'), lang })), lang);
+    await page.reload();
+    for (const world of [0, 1]) {
+      if (world) await page.locator('.world-tab').nth(1).click();
+      await page.waitForSelector('.map .stop');
+      await page.waitForTimeout(900); // pop-in animation
+      const box = await page.evaluate(() => {
+        const home = document.querySelector('.home');
+        const stops = [...document.querySelectorAll('.map .stop')].map((d) => d.getBoundingClientRect());
+        const discs = [...document.querySelectorAll('.map .stop .disc')].map((d) => d.getBoundingClientRect());
+        const tabs = document.querySelector('.world-tabs').getBoundingClientRect();
+        return {
+          scrolls: home.scrollHeight > home.clientHeight + 1,
+          off: stops.filter((r) => r.top < 0 || r.bottom > innerHeight || r.left < 0 || r.right > innerWidth).length,
+          smallest: Math.round(Math.min(...discs.map((r) => r.width))),
+          tabsBottom: Math.round(tabs.bottom),
+          h: innerHeight,
+        };
+      });
+      if (box.scrolls || box.off || box.smallest < 44 || box.tabsBottom > box.h) fail(`home map ${world} doesn't fit ${width}x${height} in ${lang}: ${JSON.stringify(box)}`);
+    }
+    await page.close();
+  }
+}
+console.log('✓ home maps fit landscape phones without scrolling');
+
 await browser.close();
 server.close();
 if (errors.length) {
