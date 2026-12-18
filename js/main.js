@@ -373,6 +373,8 @@ function storyScreen(story, i) {
   const stage = app.querySelector('.stage');
   let sx = null;
   stage.addEventListener('pointerdown', (e) => { sx = e.clientX; });
+  // A touch the system takes over (a swipe from the edge, a call) never ends in pointerup.
+  stage.addEventListener('pointercancel', () => { sx = null; });
   stage.addEventListener('pointerup', (e) => {
     if (sx == null) return;
     const dx = e.clientX - sx;
