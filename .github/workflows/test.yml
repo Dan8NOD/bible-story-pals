@@ -14,6 +14,7 @@ jobs:
         with:
           node-version: 22
       - run: npm install
+      - run: node tests/offline.test.mjs
       - run: npx playwright install --with-deps chromium
       - run: node tests/play-through.mjs --shots shots
       - run: node tests/regressions.mjs

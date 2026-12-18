@@ -49,30 +49,35 @@ const clipsReady = typeof fetch === 'undefined' ? Promise.resolve() : fetch('aud
 const player = typeof Audio !== 'undefined' ? new Audio() : null;
 let stopClip = null;
 
+// Resolves true once the clip has played (or was cut off), false if it could not be
+// played at all, e.g. offline before the service worker had kept it.
 function playClip(src, token) {
   return new Promise((resolve) => {
-    if (token !== speakToken || !player) return resolve();
+    if (token !== speakToken) return resolve(true);
+    if (!player) return resolve(false);
     let done = false;
-    const finish = () => {
+    const finish = (played = true) => {
       if (done) return;
       done = true;
       clearTimeout(t);
       player.onended = player.onerror = null;
       stopClip = null;
-      resolve();
+      resolve(played);
     };
     const t = setTimeout(finish, 20000);
     stopClip = () => { player.pause(); finish(); };
-    player.onended = finish;
-    player.onerror = finish;
+    player.onended = () => finish();
+    player.onerror = () => finish(false);
     player.src = src;
-    player.play().catch(finish);
+    player.play().catch(() => finish(false));
   });
 }
 
 async function sayOne(text, lang, token) {
   const id = clipId(text);
-  if (clips[lang].has(id)) return playClip(`audio/${lang}/${id}.mp3`, token);
+  // A clip that won't play falls back to the device's voice, so the line is still read.
+  if (clips[lang].has(id) && await playClip(`audio/${lang}/${id}.mp3`, token)) return;
+  if (token !== speakToken) return;
   if (nativeTTS && await sayNative(text, lang, token)) return;
   return sayWeb(text, lang, token);
 }
