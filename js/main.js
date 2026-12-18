@@ -54,6 +54,8 @@ function route() {
   generation++;
   stopSpeaking();
   document.documentElement.lang = langs()[0];
+  // A grown-ups gate belongs to the screen it was opened on, so Back or Forward closes it.
+  document.querySelectorAll('.gate').forEach((g) => { if (g.dataset.screen !== current) g.remove(); });
   const parts = current.replace(/^#\/?/, '').split('/');
   const story = byId(parts[1]);
   // A story that isn't unlocked waits behind the grown-up screen, and opens once it's bought.
@@ -824,6 +826,7 @@ function mathGate(onPass) {
   const P = BUY_TEXT[lang];
   const el = document.createElement('div');
   el.className = 'gate';
+  el.dataset.screen = current;
   el.innerHTML = `<div class="box math" role="dialog" aria-modal="true" aria-labelledby="gate-q" tabindex="-1">
     <div>
       <h3>${esc(P.gate)}</h3>
@@ -865,6 +868,7 @@ function mathGate(onPass) {
   el.querySelector('[data-act=erase]').addEventListener('click', () => { typed = typed.slice(0, -1); out.textContent = typed; });
   el.querySelector('[data-act=cancel]').addEventListener('click', close);
   el.addEventListener('click', (e) => { if (e.target === el) close(); });
+  el.addEventListener('keydown', (e) => { if (e.key === 'Escape') close(); });
   ask();
   el.querySelector('.box').focus();
 }
@@ -873,13 +877,14 @@ function mathGate(onPass) {
 function parentGate() {
   const el = document.createElement('div');
   el.className = 'gate';
+  el.dataset.screen = current;
   const es = langs()[0] === 'es';
-  el.innerHTML = `<div class="box" role="dialog" aria-modal="true">
-    <h3>${es ? 'Solo para adultos' : 'Grown-ups only'}</h3>
-    <p>${es ? 'Mantén presionado el botón por 3 segundos.' : 'Press and hold the button for 3 seconds.'}</p>
+  el.innerHTML = `<div class="box" role="dialog" aria-modal="true" aria-labelledby="gate-title" aria-describedby="gate-how">
+    <h3 id="gate-title">${es ? 'Solo para adultos' : 'Grown-ups only'}</h3>
+    <p id="gate-how">${es ? 'Mantén presionado el botón por 3 segundos.' : 'Press and hold the button for 3 seconds.'}</p>
     <div class="row" style="display:flex;gap:12px;justify-content:center">
-      <button class="big-btn green hold"><span class="fill"></span><span>${es ? 'Mantener' : 'Hold'}</span></button>
-      <button class="big-btn" data-act="cancel">✕</button>
+      <button class="big-btn green hold"><span class="fill" aria-hidden="true"></span><span>${es ? 'Mantener' : 'Hold'}</span></button>
+      <button class="big-btn" data-act="cancel" aria-label="${es ? 'Cancelar' : 'Cancel'}">✕</button>
     </div>
   </div>`;
   document.body.appendChild(el);
@@ -890,15 +895,25 @@ function parentGate() {
   const tick = (now) => {
     const k = Math.min(1, (now - t0) / 3000);
     fill.style.transform = `scaleX(${k})`;
+    // A gate closed mid-hold (Back, Cancel) must not open the grown-ups area.
+    if (!el.isConnected) return;
     if (k >= 1) { el.remove(); gatePassed = true; go('#/parents'); return; }
     raf = requestAnimationFrame(tick);
   };
   const hold = el.querySelector('.hold');
   // A second finger restarts the hold instead of starting a loop that `stop` can't cancel.
-  hold.addEventListener('pointerdown', (e) => { e.preventDefault(); cancelAnimationFrame(raf); t0 = performance.now(); raf = requestAnimationFrame(tick); });
-  ['pointerup', 'pointerleave', 'pointercancel'].forEach((ev) => hold.addEventListener(ev, stop));
-  el.querySelector('[data-act=cancel]').addEventListener('click', () => el.remove());
-  el.addEventListener('click', (e) => { if (e.target === el) el.remove(); });
+  const start = () => { cancelAnimationFrame(raf); t0 = performance.now(); raf = requestAnimationFrame(tick); };
+  hold.addEventListener('pointerdown', (e) => { e.preventDefault(); start(); });
+  ['pointerup', 'pointerleave', 'pointercancel', 'blur'].forEach((ev) => hold.addEventListener(ev, stop));
+  // Keyboards and switch controls hold Space or Enter for the same 3 seconds.
+  const holdKey = (e) => e.key === ' ' || e.key === 'Enter';
+  hold.addEventListener('keydown', (e) => { if (holdKey(e)) { e.preventDefault(); if (!e.repeat) start(); } });
+  hold.addEventListener('keyup', (e) => { if (holdKey(e)) stop(); });
+  const close = () => { stop(); el.remove(); };
+  el.querySelector('[data-act=cancel]').addEventListener('click', close);
+  el.addEventListener('click', (e) => { if (e.target === el) close(); });
+  el.addEventListener('keydown', (e) => { if (e.key === 'Escape') close(); });
+  hold.focus();
 }
 
 const REFS = {
