@@ -13,7 +13,9 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - run: node tests/content.test.mjs
       - run: npm install
+      - run: node tests/offline.test.mjs
       - run: npx playwright install --with-deps chromium
       - run: node tests/play-through.mjs --shots shots
       - run: node tests/regressions.mjs

@@ -49,30 +49,35 @@ const clipsReady = typeof fetch === 'undefined' ? Promise.resolve() : fetch('aud
 const player = typeof Audio !== 'undefined' ? new Audio() : null;
 let stopClip = null;
 
+// Resolves true once the clip has played (or was cut off), false if it could not be
+// played at all, e.g. offline before the service worker had kept it.
 function playClip(src, token) {
   return new Promise((resolve) => {
-    if (token !== speakToken || !player) return resolve();
+    if (token !== speakToken) return resolve(true);
+    if (!player) return resolve(false);
     let done = false;
-    const finish = () => {
+    const finish = (played = true) => {
       if (done) return;
       done = true;
       clearTimeout(t);
       player.onended = player.onerror = null;
       stopClip = null;
-      resolve();
+      resolve(played);
     };
     const t = setTimeout(finish, 20000);
     stopClip = () => { player.pause(); finish(); };
-    player.onended = finish;
-    player.onerror = finish;
+    player.onended = () => finish();
+    player.onerror = () => finish(false);
     player.src = src;
-    player.play().catch(finish);
+    player.play().catch(() => finish(false));
   });
 }
 
 async function sayOne(text, lang, token) {
   const id = clipId(text);
-  if (clips[lang].has(id)) return playClip(`audio/${lang}/${id}.mp3`, token);
+  // A clip that won't play falls back to the device's voice, so the line is still read.
+  if (clips[lang].has(id) && await playClip(`audio/${lang}/${id}.mp3`, token)) return;
+  if (token !== speakToken) return;
   if (nativeTTS && await sayNative(text, lang, token)) return;
   return sayWeb(text, lang, token);
 }
@@ -152,6 +157,7 @@ function ac() {
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return null;
     ctx = new AC();
+    loadSfxFiles(ctx);
   }
   if (ctx.state === 'suspended') ctx.resume();
   return ctx;
@@ -194,22 +200,71 @@ function noise(start, dur, { vol = 0.2, from = 2000, to = 400 } = {}) {
   src.start(t0);
 }
 
+// Recorded sound effects (ElevenLabs, audio/sfx/<name>.mp3) replace the synthesized
+// ones once they have loaded. A missing or undecodable file keeps the synth version.
+// Each clip skips its leading silence and is levelled to the same peak.
+// story_done, prayer_done and unlocked are short music stings; without them those moments play tada.
+const SFX_FILES = ['pop', 'tap', 'ding', 'boing', 'whoosh', 'splash', 'bump', 'page', 'tada', 'story_done', 'prayer_done', 'unlocked'];
+const SFX_PEAK = 0.45;
+const recorded = {};
+
+function loadSfxFiles(c) {
+  if (typeof fetch === 'undefined') return;
+  for (const name of SFX_FILES) {
+    fetch(`audio/sfx/${name}.mp3`)
+      .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(r.status))))
+      // Callback form: older iOS WebViews don't return a promise here.
+      .then((data) => new Promise((ok, bad) => c.decodeAudioData(data, ok, bad)))
+      .then((buf) => {
+        const d = buf.getChannelData(0);
+        let peak = 0;
+        for (let i = 0; i < d.length; i++) peak = Math.max(peak, Math.abs(d[i]));
+        if (!peak) return;
+        let start = 0;
+        while (start < d.length && Math.abs(d[start]) < peak * 0.05) start++;
+        recorded[name] = { buf, offset: Math.max(0, start / buf.sampleRate - 0.005), gain: Math.min(2, SFX_PEAK / peak) };
+      })
+      .catch(() => { /* keep the synthesized sound */ });
+  }
+}
+
+function playRecorded(name) {
+  const r = recorded[name];
+  const c = r && ac();
+  if (!c) return false;
+  const src = c.createBufferSource();
+  src.buffer = r.buf;
+  const g = c.createGain();
+  g.gain.value = r.gain;
+  src.connect(g).connect(c.destination);
+  src.start(0, r.offset);
+  return true;
+}
+
 const NOTES = [523, 587, 659, 698, 784, 880, 988, 1047, 1175, 1319];
 
 export const sfx = {
-  pop() { tone(500, 0, 0.12, { to: 1100, vol: 0.3 }); },
-  tap() { tone(700, 0, 0.07, { type: 'triangle', vol: 0.18 }); },
+  pop() { if (!playRecorded('pop')) tone(500, 0, 0.12, { to: 1100, vol: 0.3 }); },
+  tap() { if (!playRecorded('tap')) tone(700, 0, 0.07, { type: 'triangle', vol: 0.18 }); },
+  // Counting climbs a scale, so it stays synthesized.
   count(n) { tone(NOTES[Math.min(n, NOTES.length - 1)], 0, 0.25, { type: 'triangle', vol: 0.3 }); },
-  ding() { tone(880, 0, 0.18, { type: 'triangle' }); tone(1320, 0.1, 0.3, { type: 'triangle' }); },
-  boing() { tone(330, 0, 0.3, { to: 160, vol: 0.22 }); },
-  whoosh() { noise(0, 0.35, { from: 3000, to: 300, vol: 0.15 }); },
-  splash() { noise(0, 0.5, { from: 1500, to: 200, vol: 0.25 }); },
-  bump() { tone(140, 0, 0.18, { type: 'square', vol: 0.08, to: 90 }); },
+  ding() {
+    if (playRecorded('ding')) return;
+    tone(880, 0, 0.18, { type: 'triangle' }); tone(1320, 0.1, 0.3, { type: 'triangle' });
+  },
+  boing() { if (!playRecorded('boing')) tone(330, 0, 0.3, { to: 160, vol: 0.22 }); },
+  whoosh() { if (!playRecorded('whoosh')) noise(0, 0.35, { from: 3000, to: 300, vol: 0.15 }); },
+  splash() { if (!playRecorded('splash')) noise(0, 0.5, { from: 1500, to: 200, vol: 0.25 }); },
+  bump() { if (!playRecorded('bump')) tone(140, 0, 0.18, { type: 'square', vol: 0.08, to: 90 }); },
   tada() {
+    if (playRecorded('tada')) return;
     [523, 659, 784, 1047].forEach((f, i) => tone(f, i * 0.12, 0.35, { type: 'triangle', vol: 0.28 }));
     tone(1319, 0.5, 0.7, { type: 'triangle', vol: 0.25 });
   },
-  page() { noise(0, 0.18, { from: 4000, to: 1500, vol: 0.06 }); },
+  page() { if (!playRecorded('page')) noise(0, 0.18, { from: 4000, to: 1500, vol: 0.06 }); },
+  storyDone() { if (!playRecorded('story_done')) sfx.tada(); },
+  prayerDone() { if (!playRecorded('prayer_done')) sfx.tada(); },
+  unlocked() { if (!playRecorded('unlocked')) sfx.tada(); },
 };
 
 // Wrap so muting is respected in one place.
@@ -219,8 +274,12 @@ for (const k of Object.keys(sfx)) {
 }
 
 // Mobile browsers only allow audio after a user gesture: unlock both systems on first touch.
+// For a finger, browsers count the end of the touch as the gesture, not pointerdown (a mouse
+// press counts at once), so a touch waits for touchend/click before unlocking.
+const UNLOCK_EVENTS = ['pointerdown', 'touchend', 'click', 'keydown'];
 export function unlockAudio() {
-  const unlock = () => {
+  const unlock = (e) => {
+    if (e.type === 'pointerdown' && e.pointerType !== 'mouse') return;
     try { ac(); } catch { /* ignore */ }
     if (synth) {
       const u = new SpeechSynthesisUtterance(' ');
@@ -232,7 +291,7 @@ export function unlockAudio() {
       player.src = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=';
       player.play().catch(() => {});
     }
-    window.removeEventListener('pointerdown', unlock, true);
+    UNLOCK_EVENTS.forEach((ev) => window.removeEventListener(ev, unlock, true));
   };
-  window.addEventListener('pointerdown', unlock, true);
+  UNLOCK_EVENTS.forEach((ev) => window.addEventListener(ev, unlock, true));
 }
