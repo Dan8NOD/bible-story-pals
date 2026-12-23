@@ -1,6 +1,6 @@
 # App Store listing: Bilingual Bible Story Pals 1.0 (draft for Dan to check)
 
-Replaces the earlier draft, which described a free 1.0 with no in-app purchases. Version 1.0 now has **3 free stories and 2 free prayers, then 16 one-time purchases**: 12 stories and 1 prayer at $1.00 each, 2 worlds at $2.00, and the Everything Pack at $6.49.
+Replaces the earlier draft, which described a free 1.0 with no in-app purchases. Version 1.0 now has **3 free stories and 2 free prayers, then 16 one-time purchases**: 12 stories and 1 prayer at $1.00 each, 2 worlds at $2.00, and the Everything Pack at $4.99.
 
 Paste these into App Store Connect. This repo is public, so keep your reviewer phone number out of this file and enter it only in App Store Connect.
 
@@ -225,4 +225,4 @@ In Jesus Is Baptized, God the Father appears only as light and a voice, never as
 
 ## In-app purchases
 
-There are **16**: the 14 set up on Nov 7, plus `com.dancruz.biblestorypals.prayer.blessing` ($1.00) and `com.dancruz.biblestorypals.bundle.everything` ($6.49), which were added later. Check that both exist in App Store Connect like the others: English and Spanish (Mexico) names, 175 regions, a review screenshot, and Family Sharing on (Apple does not allow turning it off). Add all 16 to this version's submission, since a first purchase can only be reviewed with an app version. `ios/App/App/Unlocks.storekit` lists the same 16 for testing in Xcode.
+There are **16**: the 14 set up on Nov 7, plus `com.dancruz.biblestorypals.prayer.blessing` ($1.00) and `com.dancruz.biblestorypals.bundle.everything` ($4.99), which were added later. Check that both exist in App Store Connect like the others: English and Spanish (Mexico) names, 175 regions, a review screenshot, and Family Sharing on (Apple does not allow turning it off). Add all 16 to this version's submission, since a first purchase can only be reviewed with an app version. `ios/App/App/Unlocks.storekit` lists the same 16 for testing in Xcode.

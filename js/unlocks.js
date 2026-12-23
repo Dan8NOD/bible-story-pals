@@ -1,7 +1,7 @@
 // What's open in the App Store build: the first three stories are free, any other story
 // is a one-time purchase, and one purchase can unlock everything left in a world. Two
 // voice-guided prayers are free and each other one costs what a story does. The Everything
-// Pack opens every story and prayer for half of what buying them one by one costs. The
+// Pack opens every story and prayer with one purchase. The
 // website has nothing to buy with, so every story and prayer stays open there.
 //
 // Products are sold by the native Unlocks plugin (ios/App/App/UnlocksPlugin.swift), which
@@ -42,7 +42,7 @@ export const offerBundle = () => paywalled
   && (WORLDS.some((w) => lockedIn(w).length) || PRAYERS.some((p) => !prayerOpen(p.id)));
 
 // The App Store's own price once it has answered, otherwise the plain list price.
-const LIST_PRICE = { world: '$2', bundle: '$6.49' };
+const LIST_PRICE = { world: '$2', bundle: '$4.99' };
 export const priceOf = (product) => prices[product] || LIST_PRICE[product.split('.').at(-2)] || '$1';
 
 export async function refresh() {

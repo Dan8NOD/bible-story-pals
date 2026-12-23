@@ -20,7 +20,7 @@ How to sign, build and upload the Android app, and what to answer in Play Consol
 | Decision | Why it matters | Suggested |
 |---|---|---|
 | **Free or paid** | Google Play lets a paid app become free, but an app that has been offered free can never be made paid. | Create it as **Free**, like the App Store build. Charging later then means in-app purchases, not an upfront price. |
-| **When purchases come to Android** | The App Store build gives 3 stories free and sells the rest, up to the $6.49 Everything Pack. If this build goes to production as it is, Android families get everything free. Selling on Android means porting `UnlocksPlugin.swift` to Play Billing. | Use this open build for internal and closed testing, and decide before applying for production. |
+| **When purchases come to Android** | The App Store build gives 3 stories free and sells the rest, up to the $4.99 Everything Pack. If this build goes to production as it is, Android families get everything free. Selling on Android means porting `UnlocksPlugin.swift` to Play Billing. | Use this open build for internal and closed testing, and decide before applying for production. |
 | **App or game** | The manifest marks the app as a game (`android:appCategory="game"`): on tablets, Android 16 lets only games stay locked to landscape. | Game, category Educational |
 
 ## One time: make the upload key

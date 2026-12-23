@@ -42,7 +42,7 @@ async function open(hash, shop = {}, saved = {}) {
       nativePromise: async (plugin, method, options) => {
         const s = window.__shop;
         s.calls.push({ method, ...options });
-        if (method === 'products') return { prices: Object.fromEntries(options.ids.map((id) => [id, id.includes('.world.') ? '$1.99' : id.includes('.bundle.') ? '$6.49' : '$0.99'])) };
+        if (method === 'products') return { prices: Object.fromEntries(options.ids.map((id) => [id, id.includes('.world.') ? '$1.99' : id.includes('.bundle.') ? '$4.99' : '$0.99'])) };
         if (method === 'buy') {
           if (s.buy === 'pending') return { pending: true };
           if (s.buy === 'cancel') return { cancelled: true };
@@ -177,8 +177,8 @@ await page.close();
 // 9. The Everything Pack: offered while anything is locked, and one purchase opens every story and prayer.
 page = await open('#/story/jonah/0');
 await page.waitForSelector('.unlock-wall [data-act=bundle]');
-await page.waitForFunction(() => /Everything Pack: every story and prayer · \$6\.49/.test(document.querySelector('[data-act=bundle]').textContent));
-assert.match(await page.textContent('.unlock-wall .bundle-note'), /half of buying every story and prayer one by one/);
+await page.waitForFunction(() => /Everything Pack: every story and prayer · \$4\.99/.test(document.querySelector('[data-act=bundle]').textContent));
+assert.match(await page.textContent('.unlock-wall .bundle-note'), /One purchase opens every story in both worlds and every prayer/);
 await page.click('[data-act=bundle]');
 await solveGate(page);
 await page.waitForSelector('.caption');
@@ -225,4 +225,4 @@ await page.close();
 assert.deepEqual(errors, []);
 await browser.close();
 server.close();
-console.log('✓ unlocks: 3 free stories, $1 a story, $2 a world, $6.49 Everything Pack, grown-up gate, Ask to Buy, restore, refunds, website stays free');
+console.log('✓ unlocks: 3 free stories, $1 a story, $2 a world, $4.99 Everything Pack, grown-up gate, Ask to Buy, restore, refunds, website stays free');
