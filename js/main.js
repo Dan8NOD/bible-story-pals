@@ -665,6 +665,9 @@ function amenScreen(prayer) {
 /* ---------------- unlocking stories (App Store build) ---------------- */
 const BUY_TEXT = {
   en: {
+    locked: 'This one is locked. A grown-up can open it.',
+    grownup: 'I’m a grown-up',
+    shop: 'Unlock stories or restore purchases',
     wall: (n) => `The first ${n} stories are free. Grown-ups can unlock this one, or every story left in this world. It's a one-time purchase and it's yours to keep.`,
     story: (p) => `This story · ${p}`,
     prayerWall: (n) => `${n} prayers are free. Grown-ups can unlock this one for the same price as one story. It's a one-time purchase and it's yours to keep.`,
@@ -686,6 +689,9 @@ const BUY_TEXT = {
     cancel: 'Cancel',
   },
   es: {
+    locked: 'Está bloqueada. Un adulto puede abrirla.',
+    grownup: 'Soy un adulto',
+    shop: 'Desbloquear historias o restaurar compras',
     wall: (n) => `Las primeras ${n} historias son gratis. Los adultos pueden desbloquear esta, o todas las que quedan en este mundo. Es una sola compra y es suya para siempre.`,
     story: (p) => `Esta historia · ${p}`,
     prayerWall: (n) => `${n} oraciones son gratis. Los adultos pueden desbloquear esta por el mismo precio que una historia. Es una sola compra y es suya para siempre.`,
@@ -708,120 +714,110 @@ const BUY_TEXT = {
   },
 };
 
-// Buys a product behind the math gate, reporting progress in `note`. Calls `onPaid` once
-// `isPaid()` is true, including after an Ask to Buy approval that comes in later.
-function unlockFlow(product, btns, note, isPaid, onPaid) {
+// Buys a product, reporting progress in `note`. Calls `onPaid` once `isPaid()` is true,
+// including after an Ask to Buy approval that comes in later. Only call this from buttons
+// that mathGate has already let a grown-up through to.
+async function unlockFlow(product, btns, note, isPaid, onPaid) {
   const P = BUY_TEXT[langs()[0]];
-  mathGate(async () => {
-    const gen = generation;
-    btns.forEach((b) => { b.disabled = true; });
-    note.textContent = P.buying;
-    const r = await buy(product);
-    if (gen !== generation) return;
-    btns.forEach((b) => { b.disabled = false; });
-    if (isPaid()) { note.textContent = ''; sfx.unlocked(); onPaid(); return; }
-    if (r.pending) {
-      note.textContent = P.pending;
-      const poll = setInterval(async () => {
-        await refresh();
-        if (gen !== generation) clearInterval(poll);
-        else if (isPaid()) { clearInterval(poll); onPaid(); }
-      }, 5000);
-      cleanups.push(() => clearInterval(poll));
-      return;
-    }
-    note.textContent = r.cancelled ? '' : P.failed;
-  });
+  const gen = generation;
+  btns.forEach((b) => { b.disabled = true; });
+  note.textContent = P.buying;
+  const r = await buy(product);
+  if (gen !== generation) return;
+  btns.forEach((b) => { b.disabled = false; });
+  if (isPaid()) { note.textContent = ''; sfx.unlocked(); onPaid(); return; }
+  if (r.pending) {
+    note.textContent = P.pending;
+    const poll = setInterval(async () => {
+      await refresh();
+      if (gen !== generation) clearInterval(poll);
+      else if (isPaid()) { clearInterval(poll); onPaid(); }
+    }, 5000);
+    cleanups.push(() => clearInterval(poll));
+    return;
+  }
+  note.textContent = r.cancelled ? '' : P.failed;
 }
 
-function unlockScreen(story) {
+// A locked story or prayer. A child sees only "Time to ask a grown-up!". The prices, the buy
+// buttons and Restore aren't on the page until someone answers the times-table question, and
+// leaving the screen puts the question back.
+function unlockWall({ art, about, offers, paid, home }) {
   const P = BUY_TEXT[langs()[0]];
-  const world = worldOf(story.id);
-  const left = lockedIn(world).length;
-  // With one story left, the world price would only cost more.
-  const offerWorld = left > 1;
   app.innerHTML = `<section class="unlock-wall">
-    <svg class="unlock-art" viewBox="-62 -62 124 124" aria-hidden="true"><circle r="58" fill="#ffd54f" stroke="${INK}" stroke-width="4"/>${place('sheep', 0, -2, 0.95, {}, 'bob')}</svg>
+    ${art}
     <h2>${titleHTML(UI.askGrownup)}</h2>
-    <p>${esc(P.wall(FREE_STORIES.length))}</p>
+    <p class="unlock-about" tabindex="-1">${esc(P.locked)}</p>
     <div class="row">
       <button class="icon-btn" data-act="home" aria-label="${esc(t(UI.home))}">${ICON.home}</button>
-      <button class="big-btn" data-act="story">${ICON.lock}<span></span></button>
-      ${offerWorld ? `<button class="big-btn green" data-act="world">${ICON.lock}<span></span></button>` : ''}
-      ${offerBundle() ? `<button class="big-btn bundle" data-act="bundle">${ICON.lock}<span></span></button>` : ''}
+      <button class="big-btn" data-act="grownup">${ICON.lock}<span>${esc(P.grownup)}</span></button>
     </div>
-    ${offerBundle() ? `<p class="bundle-note">${esc(P.bundleNote)}</p>` : ''}
-    <p class="unlock-note" aria-live="polite"></p>
-    <p><button class="link-btn" data-act="restore">${esc(P.restore)}</button></p>
   </section>`;
-  const storyBtn = app.querySelector('[data-act=story]');
-  const worldBtn = app.querySelector('[data-act=world]');
-  const bundleBtn = app.querySelector('[data-act=bundle]');
-  const note = app.querySelector('.unlock-note');
-  const btns = [storyBtn, worldBtn, bundleBtn].filter(Boolean);
-  const showPrices = () => {
-    storyBtn.querySelector('span').textContent = P.story(priceOf(storyProduct(story.id)));
-    if (worldBtn) worldBtn.querySelector('span').textContent = P.world(t(world.title), left, priceOf(worldProduct(world.id)));
-    if (bundleBtn) bundleBtn.querySelector('span').textContent = P.bundle(priceOf(bundleProduct));
-  };
   const gen = generation;
-  showPrices();
-  loadPrices().then(() => { if (gen === generation) showPrices(); });
-  const paid = () => isOpen(story.id);
-  app.querySelector('[data-act=home]').addEventListener('click', () => go('#/'));
-  storyBtn.addEventListener('click', () => unlockFlow(storyProduct(story.id), btns, note, paid, route));
-  worldBtn?.addEventListener('click', () => unlockFlow(worldProduct(world.id), btns, note, paid, route));
-  bundleBtn?.addEventListener('click', () => unlockFlow(bundleProduct, btns, note, paid, route));
-  app.querySelector('[data-act=restore]').addEventListener('click', async () => {
-    const r = await restore();
+  const loaded = loadPrices();
+  app.querySelector('[data-act=home]').addEventListener('click', () => go(home));
+  app.querySelector('[data-act=grownup]').addEventListener('click', () => mathGate(() => {
     if (gen !== generation) return;
-    if (paid()) route();
-    else note.textContent = r.error ? P.failed : P.restored;
-  });
+    const wall = app.querySelector('.unlock-wall');
+    const intro = wall.querySelector('.unlock-about');
+    intro.textContent = about(P);
+    wall.querySelector('[data-act=grownup]').remove();
+    wall.querySelector('.row').insertAdjacentHTML('beforeend', offers
+      .map((o) => `<button class="big-btn ${o.cls}" data-act="${o.act}">${ICON.lock}<span></span></button>`).join(''));
+    wall.insertAdjacentHTML('beforeend', `${offers.some((o) => o.act === 'bundle') ? `<p class="bundle-note">${esc(P.bundleNote)}</p>` : ''}
+      <p class="unlock-note" aria-live="polite"></p>
+      <p><button class="link-btn" data-act="restore">${esc(P.restore)}</button></p>`);
+    const note = wall.querySelector('.unlock-note');
+    const btns = offers.map((o) => wall.querySelector(`[data-act=${o.act}]`));
+    const showPrices = () => offers.forEach((o, i) => { btns[i].querySelector('span').textContent = o.label(P, priceOf(o.product)); });
+    showPrices();
+    loaded.then(() => { if (gen === generation) showPrices(); });
+    offers.forEach((o, i) => btns[i].addEventListener('click', () => unlockFlow(o.product, btns, note, paid, route)));
+    wall.querySelector('[data-act=restore]').addEventListener('click', async () => {
+      const r = await restore();
+      if (gen !== generation) return;
+      if (paid()) route();
+      else note.textContent = r.error ? P.failed : P.restored;
+    });
+    intro.focus();
+  }));
   speak(UI.askGrownup);
+}
+
+const bundleOffer = () => (offerBundle()
+  ? [{ act: 'bundle', cls: 'bundle', product: bundleProduct, label: (P, price) => P.bundle(price) }] : []);
+
+function unlockScreen(story) {
+  const world = worldOf(story.id);
+  const left = lockedIn(world).length;
+  unlockWall({
+    art: `<svg class="unlock-art" viewBox="-62 -62 124 124" aria-hidden="true"><circle r="58" fill="#ffd54f" stroke="${INK}" stroke-width="4"/>${place('sheep', 0, -2, 0.95, {}, 'bob')}</svg>`,
+    about: (P) => P.wall(FREE_STORIES.length),
+    offers: [
+      { act: 'story', cls: '', product: storyProduct(story.id), label: (P, price) => P.story(price) },
+      // With one story left, the world price would only cost more.
+      ...(left > 1 ? [{ act: 'world', cls: 'green', product: worldProduct(world.id), label: (P, price) => P.world(t(world.title), left, price) }] : []),
+      ...bundleOffer(),
+    ],
+    paid: () => isOpen(story.id),
+    home: '#/',
+  });
 }
 
 function prayerUnlockScreen(prayer) {
-  const P = BUY_TEXT[langs()[0]];
-  const product = prayerProduct(prayer.id);
-  app.innerHTML = `<section class="unlock-wall">
-    <svg class="unlock-art" viewBox="-62 -62 124 124" aria-hidden="true"><circle r="58" fill="${prayer.color}" stroke="${INK}" stroke-width="4"/>${place('heart', 0, 4, 1, {}, 'pulse')}</svg>
-    <h2>${titleHTML(UI.askGrownup)}</h2>
-    <p>${esc(P.prayerWall(FREE_PRAYERS.length))}</p>
-    <div class="row">
-      <button class="icon-btn" data-act="home" aria-label="${esc(t(UI.home))}">${ICON.home}</button>
-      <button class="big-btn green" data-act="prayer">${ICON.lock}<span></span></button>
-      ${offerBundle() ? `<button class="big-btn bundle" data-act="bundle">${ICON.lock}<span></span></button>` : ''}
-    </div>
-    ${offerBundle() ? `<p class="bundle-note">${esc(P.bundleNote)}</p>` : ''}
-    <p class="unlock-note" aria-live="polite"></p>
-    <p><button class="link-btn" data-act="restore">${esc(P.restore)}</button></p>
-  </section>`;
-  const btn = app.querySelector('[data-act=prayer]');
-  const bundleBtn = app.querySelector('[data-act=bundle]');
-  const btns = [btn, bundleBtn].filter(Boolean);
-  const note = app.querySelector('.unlock-note');
-  const showPrice = () => {
-    btn.querySelector('span').textContent = P.prayer(priceOf(product));
-    if (bundleBtn) bundleBtn.querySelector('span').textContent = P.bundle(priceOf(bundleProduct));
-  };
-  const gen = generation;
-  showPrice();
-  loadPrices().then(() => { if (gen === generation) showPrice(); });
-  const paid = () => prayerOpen(prayer.id);
-  app.querySelector('[data-act=home]').addEventListener('click', () => go('#/prayers'));
-  btn.addEventListener('click', () => unlockFlow(product, btns, note, paid, route));
-  bundleBtn?.addEventListener('click', () => unlockFlow(bundleProduct, btns, note, paid, route));
-  app.querySelector('[data-act=restore]').addEventListener('click', async () => {
-    const r = await restore();
-    if (gen !== generation) return;
-    if (paid()) route();
-    else note.textContent = r.error ? P.failed : P.restored;
+  unlockWall({
+    art: `<svg class="unlock-art" viewBox="-62 -62 124 124" aria-hidden="true"><circle r="58" fill="${prayer.color}" stroke="${INK}" stroke-width="4"/>${place('heart', 0, 4, 1, {}, 'pulse')}</svg>`,
+    about: (P) => P.prayerWall(FREE_PRAYERS.length),
+    offers: [
+      { act: 'prayer', cls: 'green', product: prayerProduct(prayer.id), label: (P, price) => P.prayer(price) },
+      ...bundleOffer(),
+    ],
+    paid: () => prayerOpen(prayer.id),
+    home: '#/prayers',
   });
-  speak(UI.askGrownup);
 }
 
-// Apple's Kids Category wants purchases behind a check a young child can't pass by
+// Apple's Kids Category wants purchases, and here prices and Restore too, behind a check a young child can't pass by
 // tapping around, so this one asks a times-table question, written out in words.
 function mathGate(onPass) {
   const lang = langs()[0];
@@ -1075,7 +1071,8 @@ function parentsScreen() {
     ${isNativeApp() ? policyHtml() : ''}
     ${paywalled ? `<h3>${esc(T.title)}</h3><div class="world-offers"></div>
       <p class="unlock-note" aria-live="polite"></p>
-      <p><button class="link-btn" data-act="restore">${esc(T.restore)}</button></p>` : ''}
+      <p><button class="big-btn green" data-act="shop">${ICON.lock}<span>${esc(T.shop)}</span></button></p>
+      <p hidden><button class="link-btn" data-act="restore">${esc(T.restore)}</button></p>` : ''}
     ${showDonate ? `<h3>${esc(P.supportTitle)}</h3><p>${esc(P.support)}</p>
       <p><a class="big-btn green" href="${esc(DONATE_URL)}" target="_blank" rel="noopener">${esc(P.donate)}</a></p>` : ''}
     <h3>${esc(P.settings)}</h3>
@@ -1119,19 +1116,21 @@ function parentsScreen() {
   });
 }
 
-// The grown-ups area shows what's open in each world, and sells or restores what isn't.
+// The grown-ups area shows what's open in each world. A child can manage the 3-second hold, so
+// prices, buying and Restore wait for the times-table question here too.
 function wireUnlockSettings(T) {
   const box = app.querySelector('.world-offers');
   const note = app.querySelector('.unlock-note');
   const gen = generation;
+  let grownup = false;
   const show = () => {
-    box.innerHTML = (offerBundle()
+    box.innerHTML = (grownup && offerBundle()
       ? `<p><button class="big-btn bundle" data-bundle>${ICON.lock}<span>${esc(T.bundle(priceOf(bundleProduct)))}</span></button></p>
         <p class="bundle-note">${esc(T.bundleNote)}</p>`
       : '') + WORLDS.map((w) => {
       const left = lockedIn(w).length;
       return `<p><strong>${esc(t(w.title))}:</strong> ${esc(T.open(w.stories.length - left, w.stories.length))}</p>
-        ${left > 1 ? `<p><button class="big-btn green" data-world="${w.id}">${ICON.lock}<span>${esc(T.world(t(w.title), left, priceOf(worldProduct(w.id))))}</span></button></p>` : ''}`;
+        ${grownup && left > 1 ? `<p><button class="big-btn green" data-world="${w.id}">${ICON.lock}<span>${esc(T.world(t(w.title), left, priceOf(worldProduct(w.id))))}</span></button></p>` : ''}`;
     }).join('');
     const btns = [...box.querySelectorAll('[data-world], [data-bundle]')];
     btns.forEach((b) => b.addEventListener('click', () => {
@@ -1142,7 +1141,17 @@ function wireUnlockSettings(T) {
   };
   show();
   Promise.all([refresh(), loadPrices()]).then(() => { if (gen === generation) show(); });
-  app.querySelector('[data-act=restore]').addEventListener('click', async () => {
+  const shop = app.querySelector('[data-act=shop]');
+  const restoreBtn = app.querySelector('[data-act=restore]');
+  shop.addEventListener('click', () => mathGate(() => {
+    if (gen !== generation) return;
+    grownup = true;
+    shop.parentElement.remove();
+    restoreBtn.parentElement.hidden = false;
+    show();
+    (box.querySelector('button') || restoreBtn).focus();
+  }));
+  restoreBtn.addEventListener('click', async () => {
     const r = await restore();
     if (gen !== generation) return;
     note.textContent = r.error ? T.failed : T.restored;
