@@ -66,9 +66,29 @@ async function solveGate(page, wrongFirst = false) {
   };
   if (wrongFirst) {
     for (const _ of await answer()) await page.click('.keypad [data-n="0"]');
-    assert.ok(await page.$('.gate'), 'a wrong answer must not open the purchase');
+    assert.ok(await page.$('.gate'), 'a wrong answer must not get past the question');
   }
   for (const d of await answer()) await page.click(`.keypad [data-n="${d}"]`);
+}
+// What a child can reach before the question: no price, nothing to buy, no Restore.
+async function noShopYet(page, where) {
+  assert.doesNotMatch(await page.evaluate(() => document.querySelector('#app').innerText), /\$|\bpurchase\b/i, `${where} shows no price before the question`);
+  for (const act of ['story', 'world', 'prayer', 'bundle']) assert.equal(await page.$(`[data-act=${act}]`), null, `${where} has no ${act} button before the question`);
+  assert.equal(await page.locator('[data-act=restore]:visible').count(), 0, `${where} has no Restore before the question`);
+  assert.equal(await page.locator('[data-bundle], [data-world].big-btn').count(), 0, `${where} sells nothing before the question`);
+}
+// Goes through the question to the prices, checking they weren't there before it.
+async function asGrownup(page, wrongFirst = false) {
+  await page.waitForSelector('.unlock-wall [data-act=grownup]');
+  await noShopYet(page, 'the locked screen');
+  await page.click('[data-act=grownup]');
+  await solveGate(page, wrongFirst);
+  await page.waitForSelector('.unlock-wall [data-act=restore]');
+}
+async function openShop(page) {
+  await page.click('[data-act=shop]');
+  await solveGate(page);
+  await page.waitForSelector('[data-act=restore]:visible');
 }
 const bought = (page) => page.evaluate(() => window.__shop.calls.filter((c) => c.method === 'buy').map((c) => c.id));
 
@@ -85,32 +105,33 @@ await page.close();
 page = await open('#/');
 await page.click('.stop[data-id="daniel"]');
 await page.waitForSelector('.unlock-wall');
-await page.waitForFunction(() => /\$0\.99/.test(document.querySelector('[data-act=story]').textContent));
-assert.match(await page.textContent('[data-act=world]'), /All 9 stories left in Story Island · \$1\.99/);
-await page.click('[data-act=story]');
+await page.click('[data-act=grownup]');
 await page.click('.keypad [data-act=cancel]');
 assert.equal(await page.$('.gate'), null, 'the gate can be closed');
-assert.deepEqual(await bought(page), [], 'closing the gate must not buy');
+await noShopYet(page, 'the locked screen after closing the question');
+await asGrownup(page, true);
+await page.waitForFunction(() => /\$0\.99/.test(document.querySelector('[data-act=story]').textContent));
+assert.match(await page.textContent('[data-act=world]'), /All 9 stories left in Story Island · \$1\.99/);
+assert.deepEqual(await bought(page), [], 'answering the question must not buy');
 await page.click('[data-act=story]');
-await solveGate(page, true);
 await page.waitForSelector('.caption');
 assert.equal(await page.evaluate(() => location.hash), '#/story/daniel/0');
 assert.deepEqual(await bought(page), [`${P}.story.daniel`]);
 await page.goto(`${base}#/story/jonah/0`);
 await page.waitForSelector('.unlock-wall');
+await noShopYet(page, 'the next locked screen'); // one answer doesn't open the next screen
 await page.close();
 
 // 3. $2 opens everything left in that world, and nothing in the other one.
 page = await open('#/story/david/0');
-await page.waitForSelector('.unlock-wall');
+await asGrownup(page);
 await page.click('[data-act=world]');
-await solveGate(page);
 await page.waitForSelector('.caption');
 assert.deepEqual(await bought(page), [`${P}.world.island`]);
 await page.goto(`${base}#/story/sheep/0`);
 await page.waitForSelector('.caption');
 await page.goto(`${base}#/story/samaritan/0`);
-await page.waitForSelector('.unlock-wall');
+await asGrownup(page);
 assert.match(await page.textContent('[data-act=world]'), /All 3 stories left in Friendship Sea/);
 await page.close();
 
@@ -120,14 +141,14 @@ await page.waitForSelector('.map.sea');
 assert.deepEqual(await page.$$eval('.stop', (s) => s.map((x) => x.dataset.id)), ['bigcatch', 'samaritan', 'zacchaeus']);
 assert.equal(await page.locator('.stop.locked').count(), 1);
 await page.click('.stop[data-id="zacchaeus"]');
-await page.waitForSelector('.unlock-wall');
+await asGrownup(page);
 assert.equal(await page.$('[data-act=world]'), null);
 await page.close();
 
 // 5. Ask to Buy: the story opens by itself once a parent approves.
 page = await open('#/story/jonah/0', { buy: 'pending' });
+await asGrownup(page);
 await page.click('[data-act=story]');
-await solveGate(page);
 await page.waitForFunction(() => /Waiting for a parent/.test(document.querySelector('.unlock-note').textContent));
 await page.evaluate((id) => { window.__shop.owned = [id]; }, `${P}.story.jonah`);
 await page.waitForSelector('.caption', { timeout: 8000 });
@@ -135,20 +156,19 @@ await page.close();
 
 // 6. A cancelled sheet says nothing; a store that can't sell says so.
 page = await open('#/story/jonah/0', { buy: 'cancel' });
+await asGrownup(page);
 await page.click('[data-act=story]');
-await solveGate(page);
 await page.waitForFunction(() => window.__shop.calls.some((c) => c.method === 'buy'));
 assert.equal((await page.textContent('.unlock-note')).trim(), '');
 await page.evaluate(() => { window.__shop.buy = 'fail'; });
 await page.click('[data-act=story]');
-await solveGate(page);
 await page.waitForFunction(() => /isn’t available/.test(document.querySelector('.unlock-note').textContent));
 assert.ok(await page.$('.unlock-wall'));
 await page.close();
 
 // 7. Restore brings back a purchase, and a refund locks the story again.
 page = await open('#/story/jonah/0');
-await page.waitForSelector('.unlock-wall');
+await asGrownup(page);
 await page.evaluate((id) => { window.__shop.owned = [id]; }, `${P}.world.island`);
 await page.click('[data-act=restore]');
 await page.waitForSelector('.caption');
@@ -160,7 +180,8 @@ await page.close();
 // 8. The grown-ups area shows each world and sells what's left.
 page = await open('#/parents', { owned: [`${P}.story.david`] });
 await page.locator('.gate .hold').dispatchEvent('pointerdown'); // #/parents always asks for the hold
-await page.waitForSelector('.world-offers [data-world=sea]');
+await page.waitForSelector('.world-offers p');
+await noShopYet(page, 'the grown-ups area');
 const offers = await page.textContent('.world-offers');
 assert.match(offers, /Story Island: 4 of 12 stories open/);
 assert.match(offers, /Friendship Sea: 0 of 3 stories open/);
@@ -168,19 +189,18 @@ assert.match(offers, /Friendship Sea: 0 of 3 stories open/);
 await page.locator('.policy summary').click();
 assert.match(await page.textContent('.policy'), /collects no data[\s\S]*Apple handles every purchase[\s\S]*negotiatorsondemand@gmail\.com/);
 assert.equal(await page.locator('.policy a').count(), 0);
+await openShop(page);
 await page.click('.world-offers [data-world=sea]');
-await solveGate(page);
 await page.waitForFunction(() => /Friendship Sea: 3 of 3/.test(document.querySelector('.world-offers').textContent));
 assert.equal(await page.$('.world-offers [data-world=sea]'), null);
 await page.close();
 
 // 9. The Everything Pack: offered while anything is locked, and one purchase opens every story and prayer.
 page = await open('#/story/jonah/0');
-await page.waitForSelector('.unlock-wall [data-act=bundle]');
+await asGrownup(page);
 await page.waitForFunction(() => /Everything Pack: every story and prayer · \$4\.99/.test(document.querySelector('[data-act=bundle]').textContent));
 assert.match(await page.textContent('.unlock-wall .bundle-note'), /One purchase opens every story in both worlds and every prayer/);
 await page.click('[data-act=bundle]');
-await solveGate(page);
 await page.waitForSelector('.caption');
 assert.deepEqual(await bought(page), [`${P}.bundle.everything`]);
 for (const hash of ['#/story/samaritan/0', '#/story/zacchaeus/0', '#/pray/blessing/0']) {
@@ -194,6 +214,7 @@ assert.equal(await page.locator('.stop.locked').count(), 0, 'no padlocks left on
 await page.close();
 // The prayer's wall offers it too.
 page = await open('#/pray/blessing/0');
+await asGrownup(page);
 await page.waitForSelector('.unlock-wall [data-act=bundle]');
 await page.close();
 // Once everything is owned some other way, it isn't offered.
@@ -201,14 +222,15 @@ page = await open('#/parents', { owned: [`${P}.world.island`, `${P}.world.sea`, 
 await page.locator('.gate .hold').dispatchEvent('pointerdown');
 await page.waitForSelector('.world-offers');
 await page.waitForFunction(() => /Friendship Sea: 3 of 3/.test(document.querySelector('.world-offers').textContent));
+await openShop(page);
 assert.equal(await page.$('.world-offers [data-bundle]'), null);
 await page.close();
 // The grown-ups area sells it while something is locked.
 page = await open('#/parents', { owned: [`${P}.world.island`] });
 await page.locator('.gate .hold').dispatchEvent('pointerdown');
-await page.waitForSelector('.world-offers [data-bundle]');
+await page.waitForSelector('[data-act=shop]');
+await openShop(page);
 await page.click('.world-offers [data-bundle]');
-await solveGate(page);
 await page.waitForFunction(() => /Friendship Sea: 3 of 3/.test(document.querySelector('.world-offers').textContent));
 assert.equal(await page.$('.world-offers [data-bundle]'), null);
 await page.close();
@@ -225,4 +247,4 @@ await page.close();
 assert.deepEqual(errors, []);
 await browser.close();
 server.close();
-console.log('✓ unlocks: 3 free stories, $1 a story, $2 a world, $4.99 Everything Pack, grown-up gate, Ask to Buy, restore, refunds, website stays free');
+console.log('✓ unlocks: 3 free stories, $1 a story, $2 a world, $4.99 Everything Pack, prices and Restore behind the grown-up gate, Ask to Buy, restore, refunds, website stays free');

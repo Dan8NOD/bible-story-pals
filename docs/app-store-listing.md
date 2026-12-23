@@ -204,14 +204,14 @@ God Made the World, Noah's Big Boat and Baby Moses open right away from the Stor
 
 IN-APP PURCHASES (all non-consumable, with Family Sharing on)
 1. Tap any stop with a padlock, for example David the Brave.
-2. "Time to ask a grown-up!" offers that story, every story left in that world, or the Everything Pack (every story and prayer).
-3. Choosing one opens the parental gate: a multiplication question written in words, such as "What is seven times four?", answered on a keypad. A wrong answer does not continue.
-4. The App Store sheet then appears, and the story opens after the purchase.
+2. "Time to ask a grown-up!" appears, with no prices. Tap "I'm a grown-up".
+3. The parental gate opens: a multiplication question written in words, such as "What is seven times four?", answered on a keypad. A wrong answer does not continue.
+4. The prices then appear: that story, every story left in that world, or the Everything Pack (every story and prayer). Choosing one opens the App Store sheet, and the story opens after the purchase.
 
-Friendship Sea is the second world, on the tab above the map. "Restore purchases" is on the "Time to ask a grown-up!" screen and in the grown-ups area.
+Friendship Sea is the second world, on the tab above the map. "Restore purchases" is on the same screen as the prices, after the question, and in the grown-ups area.
 
 GROWN-UPS AREA
-Tap "For grown-ups", then press and hold "Hold" for 3 seconds. It has the language setting (English, Español, EN + ES), narration and sound settings, purchases, the privacy policy, tips, and the Bible reference for each story. Any purchase made here goes through the same multiplication gate.
+Tap "For grown-ups", then press and hold "Hold" for 3 seconds. It has the language setting (English, Español, EN + ES), narration and sound settings, purchases, the privacy policy, tips, and the Bible reference for each story. Tap "Unlock stories or restore purchases" to see prices, buy or restore; the same multiplication gate comes first.
 
 NARRATION
 Every line in all 15 stories, in English and Spanish, is a recorded clip bundled with the app. The iOS text-to-speech voice is only a fallback for a line without a clip.
